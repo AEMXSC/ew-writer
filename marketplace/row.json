@@ -1,0 +1,13 @@
+{
+  "Title": "WRITER brand voice",
+  "Description": "Checks the block or page you're editing against your brand voice guide and rewrites it with WRITER's Palmyra models: see each issue with a suggestion, rewrite with presets such as Shorter or Meta description, and apply the change as an edit you review before publishing. Built by Adobe on the Experience Workspace extension SDK, using the WRITER API; each author brings their own WRITER API key.",
+  "Category": "Extension",
+  "Doc Url": "https://github.com/AEMXSC/ew-writer#readme",
+  "Try Url": "https://main--ew-writer--aemxsc.aem.page/tools/writer/writer.html?demo=1",
+  "Status": "Early Access",
+  "Owner": "Courtney Remekie",
+  "Type": "Plugin",
+  "Logo": "https://main--ew-writer--aemxsc.aem.page/tools/writer/icon.svg",
+  "Image": "https://main--ew-writer--aemxsc.aem.page/marketplace/card.png",
+  "Date": "2026-12-16"
+}
