@@ -173,6 +173,10 @@ body {
   min-width: 0;
 }
 
+.ew-field .ext-picker-wrap {
+  flex: none;
+}
+
 /* Tabs */
 
 .ew-tabs {
@@ -492,6 +496,10 @@ body {
   color: var(--s2-gray-900);
   background: var(--s2-green-100);
   text-decoration: none;
+}
+
+.ew-diff del + ins {
+  margin-inline-start: 0.3em;
 }
 
 .ew-plain summary {

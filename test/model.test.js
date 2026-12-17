@@ -187,11 +187,17 @@ describe('diff, summary, applying and history', () => {
   it('wordDiff marks deletions and insertions at word level', () => {
     assert.deepEqual(wordDiff('Join our world-class instructors!', 'Join our skilled instructors.'), [
       { type: 'same', text: 'Join our ' },
-      { type: 'del', text: 'world-class' },
-      { type: 'ins', text: 'skilled' },
-      { type: 'same', text: ' ' },
-      { type: 'del', text: 'instructors!' },
-      { type: 'ins', text: 'instructors.' },
+      { type: 'del', text: 'world-class instructors!' },
+      { type: 'ins', text: 'skilled instructors.' },
+    ]);
+    assert.deepEqual(wordDiff('Book now before spots run out.', 'Spaces are limited.'), [
+      { type: 'del', text: 'Book now before spots run out.' },
+      { type: 'ins', text: 'Spaces are limited.' },
+    ]);
+    assert.deepEqual(wordDiff('a b c', 'a c'), [
+      { type: 'same', text: 'a ' },
+      { type: 'del', text: 'b ' },
+      { type: 'same', text: 'c' },
     ]);
     assert.deepEqual(wordDiff('same  text', 'same text'), [{ type: 'same', text: 'same text' }]);
   });

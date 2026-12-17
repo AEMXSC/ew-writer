@@ -51,18 +51,39 @@ export function diffSequences(a, b) {
 }
 
 /**
- * Word diff for the before/after view: [{ type: 'same' | 'del' | 'ins', text }],
- * adjacent parts of the same type merged.
+ * Word diff for the before/after view: [{ type: 'same' | 'del' | 'ins', text }].
+ * Each run of changes becomes one deletion followed by one insertion. A lone space between
+ * two changes joins the run, so rewrites read as phrases instead of interleaved words.
  */
 export function wordDiff(before, after) {
   const a = tokenize(String(before ?? '').trim()).map(normToken);
   const b = tokenize(String(after ?? '').trim()).map(normToken);
+  const ops = diffSequences(a, b);
   const parts = [];
-  diffSequences(a, b).forEach((op) => {
-    const text = op.type === 'ins' ? b[op.b] : a[op.a];
-    const last = parts[parts.length - 1];
-    if (last?.type === op.type) last.text += text;
-    else parts.push({ type: op.type, text });
+  let run = null;
+  const flush = () => {
+    if (!run) return;
+    const both = run.del && run.ins;
+    const del = both ? run.del.trimEnd() : run.del;
+    const ins = both ? run.ins.trimStart() : run.ins;
+    if (del) parts.push({ type: 'del', text: del });
+    if (ins) parts.push({ type: 'ins', text: ins });
+    run = null;
+  };
+  ops.forEach((op, i) => {
+    const absorbed = op.type === 'same' && a[op.a] === ' '
+      && ops[i - 1] && ops[i - 1].type !== 'same' && ops[i + 1] && ops[i + 1].type !== 'same';
+    if (op.type === 'same' && !absorbed) {
+      flush();
+      const last = parts[parts.length - 1];
+      if (last?.type === 'same') last.text += a[op.a];
+      else parts.push({ type: 'same', text: a[op.a] });
+      return;
+    }
+    run ??= { del: '', ins: '' };
+    if (op.type !== 'ins') run.del += a[op.a];
+    if (op.type !== 'del') run.ins += b[op.b];
   });
+  flush();
   return parts;
 }
