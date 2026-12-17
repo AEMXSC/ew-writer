@@ -6,3 +6,5 @@ package.json
 package-lock.json
 AGENTS.md
 CLAUDE.md
+README.md
+marketplace/row.json
