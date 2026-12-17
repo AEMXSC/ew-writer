@@ -356,7 +356,7 @@ export function mountPanel(root, {
     if (state.view === 'settings') {
       return el('div', { className: 'ew-body' },
         el('button', {
-          key: 'back', type: 'button', className: 'nx-action-btn-quiet nx-btn-sm ew-start', onClick: () => set({ view: 'main', message: null }),
+          key: 'back', type: 'button', className: 'nx-action-btn-quiet nx-btn-sm ew-start ew-back', onClick: () => set({ view: 'main', message: null }),
         }, icon('chevronleft', 10), 'Back'),
         notices(),
         settingsView(ctx));
