@@ -262,10 +262,10 @@ describe('CSP and icon integrity', () => {
     assert.ok(csp.includes(`'sha256-${digest}'`), `CSP does not contain expected importmap hash 'sha256-${digest}'`);
   });
 
-  it('connect-src adds only https://api.writer.com beyond the starter hosts', () => {
+  it('connect-src permits only WRITER and public Adobe schemas beyond the starter hosts', () => {
     const connect = csp.match(/connect-src ([^;]+)/)[1].trim().split(/\s+/);
     assert.deepEqual(connect, ["'self'", 'https://da.live', 'https://admin.da.live', 'https://admin.hlx.page',
-      'https://*.aem.page', 'https://*.aem.live', 'https://api.writer.com']);
+      'https://*.aem.page', 'https://*.aem.live', 'https://headless.adobe.net', 'https://api.writer.com']);
   });
 
   it('all panel and nx2-required S2 icons exist with id="icon"', () => {

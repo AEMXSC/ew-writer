@@ -278,7 +278,7 @@ const clock = (at) => {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
-const METHODS = { replace: 'replaced in the editor', assistant: 'sent to the assistant' };
+const METHODS = { replace: 'replaced in the editor', assistant: 'sent to the assistant', record: 'unsaved field edit' };
 
 /** The session's applied changes as plain text for a review ticket. */
 export function formatHistoryNote(entries) {

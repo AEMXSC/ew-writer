@@ -8,13 +8,13 @@ import {
 
 const SCOPES = [{ value: 'block', label: 'Block' }, { value: 'page', label: 'Page' }];
 
-function voiceLine(ctx) {
+export function voiceLine(ctx) {
   const { voice } = ctx.state;
   if (voice.status === 'loading') return statusLight('off', 'Reading the voice guide\u2026');
   if (voice.status === 'ok') return statusLight('live', `Voice guide: ${voice.path}`);
   return el('div', { className: 'ew-voice-missing' },
     statusLight('warn', voice.status === 'error' ? voice.message : `No voice guide found at ${voice.path}`),
-    voice.status === 'missing' && ctx.caps.navigate && el('button', {
+    voice.status === 'missing' && !ctx.caps.record && ctx.caps.navigate && el('button', {
       key: 'create-voice', type: 'button', className: 'ew-link', onClick: ctx.createVoiceGuide,
     }, 'Create it'),
     el('span', { className: 'ew-fine' }, 'Using a generic "clear, warm, concise" voice instead.'));

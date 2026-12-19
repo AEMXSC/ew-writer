@@ -6,21 +6,22 @@ Reference for integrating right-rail extensions with Adobe Experience Workspace 
 
 ## Handshake & Standalone Fallback
 
-Preload the SDK in HTML `<head>` right after your import map so the `MessagePort` listener attaches before the rest of the module graph loads:
+Load the tiny handshake capture in HTML `<head>` right after your import map so the parent's
+first `ready` message and `MessagePort` are held before the rest of the module graph loads:
 
 ```html
-<script src="https://da.live/nx/utils/sdk.js" type="module"></script>
+<script src="./handshake.js" type="module"></script>
 ```
 
-Then import `DA_SDK` in JS:
+Then load the selected Adobe SDK via `sdk.js`, which replays an early captured message:
 
 ```js
-import DA_SDK from 'https://da.live/nx/utils/sdk.js';
+import { loadSdk } from './sdk.js';
 
 const timeout = new Promise((resolve) => {
-  setTimeout(() => resolve(null), 2500);
+  setTimeout(() => resolve(null), 10000);
 });
-const sdk = await Promise.race([DA_SDK, timeout]).catch(() => null);
+const sdk = await Promise.race([loadSdk(), timeout]).catch(() => null);
 ```
 
 When opened inside an EW iframe, `DA_SDK` resolves once with `{ context, token, capabilities, actions }` (plus `ready: true`):
@@ -32,7 +33,9 @@ When opened inside an EW iframe, `DA_SDK` resolves once with `{ context, token, 
 | `capabilities` | `{ liveDocument, sendHTMLReplace, chatTurnCompleted, dragDrop }` | Optional numeric capability flags (`1` when supported by host). |
 | `actions` | Host messaging & `daFetch` helpers | See table below. |
 
-When opened directly in a browser (outside EW), `DA_SDK` never receives the host `MessagePort`, so racing against a short timeout lets your panel fall back cleanly to `?demo=1` or standalone mode.
+Only framed panels wait: restored SC panels can receive `ready` after almost 4 seconds of
+form/IMS loading. When opened directly in a browser (outside EW), the entry falls back
+immediately to demo mode without waiting for a `MessagePort`.
 
 ## Capability Negotiation Rules
 
@@ -130,6 +133,30 @@ if (saved.ok) {
 ```
 
 > `openComparison` throws `TypeError('invalid-comparison')` if a source path is malformed (must be `/org/site/document`, no query string, fragment, percent escapes, or `..`).
+
+## Structured content (`sclive`)
+
+Binding references: [da-live form extensions](https://github.com/adobe/da-live/blob/sclive/blocks/form/docs/extensions.md)
+and [da-nx SDK messaging](https://github.com/adobe/da-nx/blob/sclive/docs/sdk-messaging.md).
+These contracts are on the review branch, not a guarantee of support on every deployed host.
+Until da-nx #1174 ships, `?nx=sclive` on the **panel URL** selects the compatible Adobe branch
+SDK. All other values use production. CSP adds only that branch's exact script origin.
+
+- Detect record mode with both `liveData === 1` and `setValue === 1`, plus the corresponding
+  SDK methods. Guard `setSelection === 1` separately.
+- `subscribeLiveData(callback)` synchronously returns an unsubscribe function. The callback
+  receives `{ path, json: { metadata, data } | null, selection: { pointer } | null, source? }`.
+  Paths have no extension. Own writes have `source: 'self'`: keep their snapshots, but do not
+  use them to mark check results stale.
+- `setValue(pointer, value, { expected, path })` returns `{ ok: true }` or
+  `{ ok: false, error, value? }`. The host applies pending author typing before comparing
+  `expected`. Conflicts include the current value. Errors are `not-open`, `not-found`,
+  `invalid`, `unsupported`, `readonly`, `conflict` and `timeout`. Never retry a timeout or
+  continue dependent work after one.
+- `setSelection(pointer, { path })` focuses and scrolls the field. Both methods use pointers
+  under `/data`. Field writes are unsaved edits, not save/publish acknowledgements.
+- Record mode does not call `sendHTML`, `saveDocument`, comparison, preview or publish actions.
+  See [README record mode](../README.md#structured-records-sc-editor) for registration and usage.
 
 ## DA & AEM Admin REST Endpoints via `daFetch`
 

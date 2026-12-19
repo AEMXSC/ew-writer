@@ -11,6 +11,8 @@ import {
   DEFAULT_VOICE_PATH, GENERIC_VOICE, applyQuote, formatHistoryNote, normalizeVoicePath, presetById,
 } from './model.js';
 import { rewriteView } from './rewrite-view.js';
+import { createRecordSession, RECORD_ERRORS } from './record.js';
+import { recordView } from './record-view.js';
 import { scopeView } from './scope-view.js';
 import { settingsView } from './settings-view.js';
 import {
@@ -28,6 +30,7 @@ export function mountPanel(root, {
 }) {
   const { page, actions, demo } = workspace;
   const caps = readCaps(workspace.capabilities, actions);
+  const tabItems = caps.record ? TABS.filter((tab) => tab.id !== 'rewrite') : TABS;
   const state = {
     tab: 'check',
     view: 'main',
@@ -55,6 +58,7 @@ export function mountPanel(root, {
   let retryTimer = null;
 
   const set = (patch) => { Object.assign(state, patch); render(); };
+  const recordSession = caps.record ? createRecordSession({ actions, page, onChange: () => render() }) : null;
   const flash = (level, text) => {
     set({ message: { level, text } });
     if (live) live.textContent = text;
@@ -109,6 +113,12 @@ export function mountPanel(root, {
   function runCheck() {
     if (!needWriter()) return;
     guard('Checking', async () => {
+      if (recordSession) {
+        await recordSession.check(writer, await currentVoice());
+        succeeded();
+        set({ applied: '' });
+        return;
+      }
       const scope = await readScope({ scope: state.scope, caps, actions, liveDoc });
       const result = await writer.check({ voice: await currentVoice(), blocks: scope.blocks });
       succeeded();
@@ -181,6 +191,28 @@ export function mountPanel(root, {
     set({ check: { ...state.check, issues } });
   }
 
+  function recordOutcomes(outcomes) {
+    const succeededWrites = outcomes.filter((outcome) => outcome?.ok);
+    succeededWrites.forEach(({ change }) => record([change], `Check: ${change.title}`, 'record'));
+    const failed = outcomes.filter((outcome) => !outcome?.ok);
+    const stopped = outcomes.some((outcome) => outcome.error === 'timeout');
+    flash(failed.length ? 'error' : 'success',
+      `${succeededWrites.length} field${succeededWrites.length === 1 ? '' : 's'} applied as unsaved edits.${
+       failed.length ? ` ${failed.length} failed: ${failed.map(({ change }) => change.title).join(', ')}. See each finding.` : ' Save in the editor as usual.'}${stopped ? ' Apply all stopped; remaining fields were not attempted.' : ''}`);
+  }
+
+  function applyRecordIssues(issues) {
+    guard('Applying', async () => recordOutcomes(await recordSession.apply(issues)));
+  }
+
+  function resolveRecordConflict(issue, keepSuggestion) {
+    guard('Applying', async () => {
+      const outcome = await recordSession.resolveConflict(issue, keepSuggestion);
+      if (outcome) recordOutcomes([outcome]);
+      else flash('info', 'Kept the author\'s version.');
+    });
+  }
+
   function applyRewrite() {
     const result = state.rewrite;
     const { label } = presetById(result.preset);
@@ -249,7 +281,7 @@ export function mountPanel(root, {
 
   // ---------- live document ----------
 
-  if (caps.live) {
+  if (caps.live && !caps.record) {
     actions.subscribeLiveDocument(({ html, selection }) => {
       const blockIndex = Number.isInteger(selection?.blockIndex) ? selection.blockIndex : null;
       liveDoc = { html, blockIndex };
@@ -266,6 +298,16 @@ export function mountPanel(root, {
     persistent,
     get ready() { return Boolean(writer); },
     runCheck,
+    get record() { return recordSession?.state; },
+    applyRecordIssues,
+    resolveRecordConflict,
+    acceptRecordIssue: (issue, accepted) => { issue.accepted = accepted; render(); },
+    dismissRecordIssue: (issue) => { issue.state = 'dismissed'; render(); },
+    jumpToField: (pointer) => guard('Selecting', async () => {
+      if (!caps.selectField) return;
+      const result = await actions.setSelection(pointer, { path: recordSession.state.result.path });
+      if (!result?.ok) throw new Error(RECORD_ERRORS[result?.error] || 'The field could not be selected.');
+    }),
     runRewrite,
     applyIssue,
     dismissIssue,
@@ -310,7 +352,7 @@ export function mountPanel(root, {
       set({ tab, message: null });
       root.querySelector(`[data-key="tab-${tab}"]`)?.focus();
     };
-    const list = el('div', { role: 'tablist', 'aria-label': 'WRITER views' }, TABS.map((t) => el('button', {
+    const list = el('div', { role: 'tablist', 'aria-label': 'WRITER views' }, tabItems.map((t) => el('button', {
       id: `tab-${t.id}`,
       key: `tab-${t.id}`,
       type: 'button',
@@ -321,7 +363,7 @@ export function mountPanel(root, {
       onClick: () => select(t.id),
     }, t.label)));
     list.addEventListener('keydown', (e) => {
-      const ids = TABS.map((t) => t.id);
+      const ids = tabItems.map((t) => t.id);
       const moves = {
         ArrowRight: (ids.indexOf(state.tab) + 1) % ids.length,
         ArrowLeft: (ids.indexOf(state.tab) - 1 + ids.length) % ids.length,
@@ -361,7 +403,7 @@ export function mountPanel(root, {
         notices(),
         settingsView(ctx));
     }
-    const views = { check: checkView, rewrite: rewriteView, history: historyView };
+    const views = { check: caps.record ? recordView : checkView, rewrite: rewriteView, history: historyView };
     const needsKey = !writer && state.tab !== 'history';
     return el('div', {
       id: 'ew-tabpanel', className: 'ew-body', role: 'tabpanel', 'aria-labelledby': `tab-${state.tab}`,
@@ -369,7 +411,9 @@ export function mountPanel(root, {
     notices(),
     needsKey ? el('section', { className: 'ew-card' },
       el('h3', {}, 'Connect WRITER'),
-      el('p', { className: 'ew-fine' }, 'Check and rewrite this page\'s copy against your brand voice with your WRITER API key.'),
+      el('p', { className: 'ew-fine' }, caps.record
+        ? 'Check this record\'s copy against your brand voice with your WRITER API key.'
+        : 'Check and rewrite this page\'s copy against your brand voice with your WRITER API key.'),
       el('button', {
         key: 'open-settings', type: 'button', className: 'nx-btn-accent nx-btn-sm ew-start', onClick: () => set({ view: 'settings' }),
       }, 'Add API key')) : views[state.tab](ctx));
@@ -386,7 +430,7 @@ export function mountPanel(root, {
     root.replaceChildren(...[
       header(),
       main && tabs(),
-      main && state.tab !== 'history' && scopeView(ctx),
+      main && state.tab !== 'history' && !caps.record && scopeView(ctx),
       body(),
     ].filter(Boolean));
     restoreFocus(root, focus);
@@ -394,4 +438,9 @@ export function mountPanel(root, {
 
   loadVoice();
   render();
+  const stopRecord = recordSession?.start();
+  return () => {
+    stopRecord?.();
+    clearTimeout(retryTimer);
+  };
 }
