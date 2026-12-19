@@ -4,7 +4,7 @@
 import { truncate } from './model.js';
 import { el, icon } from './ui.js';
 
-const METHOD_LABEL = { replace: 'Replaced in the editor', assistant: 'Sent to the assistant' };
+const METHOD_LABEL = { replace: 'Replaced in the editor', assistant: 'Sent to the assistant', record: 'Unsaved field edit' };
 
 const clock = (at) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 

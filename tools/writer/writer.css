@@ -2,6 +2,10 @@
   color-scheme: light dark;
 }
 
+.ew-record-pointer {
+  overflow-wrap: anywhere;
+}
+
 * {
   box-sizing: border-box;
 }
