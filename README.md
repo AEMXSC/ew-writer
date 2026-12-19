@@ -112,7 +112,9 @@ The panel allows framing by `https://da.live`; hosting must not add an incompati
 
 - **Check** uses the latest live, unsaved record, not a saved DA source. The panel reads
   `.da/forms/schemas/<schemaName>.json` with the author's `daFetch`, including the root `data`
-  wrapper. Local `$defs`/`definitions` pointers, relative site schema refs and public
+  wrapper. Helix 5 sites have no `.json` schema: on a 404 the panel reads
+  `<schemaName>.html`, takes the JSON from its `<code>` block, and treats its top-level
+  properties as the data fields. Local `$defs`/`definitions` pointers, relative site schema refs and public
   `headless.adobe.net` refs are resolved; metadata is not checked. Unsupported locations,
   missing refs and circular refs produce an error instead of guessing fields.
 - Only nonempty schema string copy fields are sent. Enums, constants, identifier and URL patterns,
