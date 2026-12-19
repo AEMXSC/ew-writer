@@ -58,6 +58,25 @@ const sourceBase = ({ org, site }) => {
   return `https://admin.da.live/source/${org}/${site}/.da/forms/schemas/`;
 };
 
+const ENTITIES = {
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0',
+};
+
+/** Helix 5 sites keep a schema as an HTML document with the JSON in its first <code>. */
+export function schemaFromHtml(html) {
+  const code = /<code[^>]*>([\s\S]*?)<\/code>/i.exec(String(html))?.[1];
+  if (code === undefined) throw new Error('The record schema is invalid.');
+  const text = code.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, entity) => {
+    if (entity[0] !== '#') return ENTITIES[entity.toLowerCase()] ?? match;
+    return String.fromCodePoint(entity[1].toLowerCase() === 'x' ? parseInt(entity.slice(2), 16) : Number(entity.slice(1)));
+  });
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error('The record schema is invalid.');
+  }
+}
+
 /**
  * Resolve document/data refs and their descendants, not metadata. Local JSON pointers and
  * relative site schema files use the author's daFetch; shared Adobe schemas are public reads.
@@ -76,8 +95,13 @@ export async function loadRecordSchema({ page, name, daFetch, fetchImpl = fetch 
       const publicSchema = location.origin === 'https://headless.adobe.net' && !location.username && !location.password;
       if (!siteSchema && !publicSchema) throw new Error('The schema references an unsupported location.');
       const response = siteSchema ? await daFetch(url) : await fetchImpl(url, { credentials: 'omit' });
-      if (!response.ok) throw new Error(`Couldn't read the record schema (${response.status}).`);
-      const json = await response.json();
+      if (!response.ok) {
+        const error = new Error(`Couldn't read the record schema (${response.status}).`);
+        error.status = response.status;
+        throw error;
+      }
+      const json = siteSchema && location.pathname.endsWith('.html')
+        ? schemaFromHtml(await response.text()) : await response.json();
       if (!json || typeof json !== 'object' || Array.isArray(json)) throw new Error('The record schema is invalid.');
       documents.set(url, json);
     }
@@ -110,8 +134,17 @@ export async function loadRecordSchema({ page, name, daFetch, fetchImpl = fetch 
     if (resolved.items) resolved = { ...resolved, items: await resolve(resolved.items, documentUrl, chain) };
     return resolved;
   }
-  const url = `${base}${name}.json`;
-  const schema = await resolve(await read(url), url, [], true);
+  let url = `${base}${name}.json`;
+  let root;
+  try {
+    root = await read(url);
+  } catch (error) {
+    if (error.status !== 404) throw error;
+    url = `${base}${name}.html`;
+    // A Helix 5 schema describes the data fields at its top level, without metadata and data.
+    root = { type: 'object', properties: { data: await read(url) } };
+  }
+  const schema = await resolve(root, url, [], true);
   if (!schema.properties?.data) throw new Error('The schema does not describe a record with data fields.');
   return schema;
 }

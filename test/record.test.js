@@ -161,6 +161,24 @@ test('resolves local and relative site refs without reading the metadata referen
   assert.deepEqual(loaded.properties.data.properties.body, { type: 'string', maxLength: 400, title: 'Body override' });
 });
 
+test('Helix 5 sites: falls back to the .html schema only when .json is missing', async () => {
+  const legacy = JSON.stringify(SCHEMA.properties.data).replace('"Description"', '"Description &amp; story"');
+  const html = `<body><main><div><pre><code>${legacy.replaceAll('"', '&quot;')}</code></pre></div></main></body>`;
+  const urls = [];
+  const daFetch = async (url) => {
+    urls.push(url);
+    return url.endsWith('.json') ? { ok: false, status: 404 } : { ok: true, text: async () => html };
+  };
+  const loaded = await loadRecordSchema({ page: PAGE, name: 'roast', daFetch });
+  assert.deepEqual(urls, [`${BASE}roast.json`, `${BASE}roast.html`]);
+  const fields = collectRecordFields(snapshot({ description: 'Smooth.', name: 'Decaf' }).json, loaded);
+  assert.deepEqual(fields.map((field) => [field.pointer, field.title]),
+    [['/data/name', 'Name'], ['/data/description', 'Description & story']]);
+  await assert.rejects(loadRecordSchema({
+    page: PAGE, name: 'roast', daFetch: async () => ({ ok: false, status: 403 }),
+  }), /403/);
+});
+
 test('public Adobe data refs never receive the author token or daFetch', async () => {
   const publicUrl = 'https://headless.adobe.net/schemas/shared/copy/versions/1.0.0';
   const calls = [];
