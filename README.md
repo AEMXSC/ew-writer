@@ -92,16 +92,20 @@ Add a separate row to the site's **`sc-library`** sheet (canvas's `library` is u
 
 | title | path | experience | schemas |
 |---|---|---|---|
-| WRITER brand voice | `https://main--ew-writer--aemxsc.aem.page/tools/writer/writer.html` | *(empty)* | *(empty, or e.g. `roast`)* |
+| WRITER brand voice | `https://main--ew-writer--aemxsc.aem.page/tools/writer/writer.html?nx=sclive` | *(empty)* | *(empty, or e.g. `roast`)* |
 
 The SC extension contract is currently on `sclive`: see
 [da-live extensions](https://github.com/adobe/da-live/blob/sclive/blocks/form/docs/extensions.md)
 and [da-nx SDK messaging](https://github.com/adobe/da-nx/blob/sclive/docs/sdk-messaging.md).
-**Deployment prerequisite:** the production `https://da.live/nx/utils/sdk.js` must ship
-`subscribeLiveData`, `setValue` and (for Jump) `setSelection`. At implementation time it lacks
-these actions, and the host PR branches are not merged. Opening the `sclive` form alone does not
-upgrade the SDK loaded by this panel. Until both host and SDK support ship, capability detection
-keeps page mode; no custom messaging shim is used.
+Until [da-nx #1174](https://github.com/adobe/da-nx/pull/1174) ships to `da.live`, append
+**`?nx=sclive` to the panel's `sc-library` path**. This selects the Adobe branch SDK at
+`https://sclive--da-nx--adobe.aem.live/nx/utils/sdk.js`, which exposes `subscribeLiveData`,
+`setValue` and `setSelection`. Every other `nx` value uses the production `da.live` SDK;
+arbitrary branch URLs are not accepted. Opening the `sclive` form alone does not change the
+SDK loaded by the panel. The panel captures and replays an early host handshake to the SDK
+and waits up to 10 seconds when framed, since restored SC panels may receive `ready` after
+almost 4 seconds of form/IMS loading. Unframed/demo startup does not wait for a host.
+Remove the panel query after the production SDK ships the actions. No custom messaging shim is used.
 For the test site, open
 `https://sclive--da-live--adobe.aem.live/form?nx=sclive#/aemxsc/frescopa26-hlx6/roasts/atelier-decaf`.
 The panel allows framing by `https://da.live`; hosting must not add an incompatible frame header.
@@ -207,6 +211,7 @@ npm run dev     # http://localhost:3000/tools/writer/writer.html?demo=1
 |---|---|
 | [tools/writer/writer.html](tools/writer/writer.html) | CSP, import map, Spectrum 2 CSS, entry module |
 | [tools/writer/writer.js](tools/writer/writer.js) | Waits for the Workspace SDK, falls back to demo |
+| [tools/writer/handshake.js](tools/writer/handshake.js), [tools/writer/sdk.js](tools/writer/sdk.js) | Capture early ready messages and select the allowlisted Adobe SDK |
 | [tools/writer/panel.js](tools/writer/panel.js) | State and tabs; views in `*-view.js` |
 | [tools/writer/model.js](tools/writer/model.js) | Prompts, answer validation, summaries, history note (pure, tested) |
 | [tools/writer/html.js](tools/writer/html.js) | HTML to text blocks and back, changing text only |

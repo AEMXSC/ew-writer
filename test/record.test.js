@@ -2,6 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { collectRecordFields, createRecordSession, loadRecordSchema } from '../tools/writer/record.js';
 import { readCaps } from '../tools/writer/workspace.js';
+import { SDK_URL, sdkUrl } from '../tools/writer/sdk.js';
+
+test('SDK source uses sclive only for the explicitly allowed panel query', () => {
+  assert.equal(sdkUrl(''), SDK_URL);
+  assert.equal(sdkUrl('?demo=1'), SDK_URL);
+  assert.equal(sdkUrl('?nx=sclive'), 'https://sclive--da-nx--adobe.aem.live/nx/utils/sdk.js');
+  for (const value of ['other', 'evil.example.com%2F', '__proto__', 'constructor', 'sclive%2F..', 'https%3A%2F%2Fevil.example']) {
+    assert.equal(sdkUrl(`?nx=${value}`), SDK_URL);
+  }
+});
 
 const PAGE = { org: 'aemxsc', site: 'frescopa26-hlx6' };
 const BASE = 'https://admin.da.live/source/aemxsc/frescopa26-hlx6/.da/forms/schemas/';

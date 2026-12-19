@@ -8,6 +8,7 @@ WRITER brand voice panel for Adobe Experience Workspace (EW): checks page/block 
 | --- | --- |
 | Build or change the panel | [skills/ew-extension-builder/SKILL.md](./skills/ew-extension-builder/SKILL.md) |
 | Experience Workspace SDK (`DA_SDK`, `actions`, `daFetch`) | [docs/ew-sdk.md](./docs/ew-sdk.md) |
+| SDK branch selection and early host handshake | [tools/writer/sdk.js](./tools/writer/sdk.js), [tools/writer/handshake.js](./tools/writer/handshake.js) |
 | Spectrum 2 styling, tokens, and `nx2` shared components | [docs/spectrum-2-nx2.md](./docs/spectrum-2-nx2.md) |
 | CSP hash, secrets storage, and upgraded EW assistant rules | [docs/security-and-assistant.md](./docs/security-and-assistant.md) |
 | Hosting, AEM Code Sync, DA `library` config | [docs/hosting-and-registration.md](./docs/hosting-and-registration.md) |

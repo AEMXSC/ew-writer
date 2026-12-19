@@ -3,23 +3,35 @@
  * Experience Workspace SDK (falling back to the demo workspace outside Workspace or with ?demo=1)
  * and mounts the panel.
  */
-import DA_SDK from 'https://da.live/nx/utils/sdk.js';
 import { setConfig } from 'https://da.live/nx2/scripts/nx.js';
 import { createWriterClient } from './api.js';
 import { createDemoWorkspace, createDemoWriter } from './demo-adapter.js';
+import { loadSdk } from './sdk.js';
 import {
   browserStorage, memoryStore, panelStore, sessionHistory,
 } from './storage.js';
 import { CODE_BASE } from './ui.js';
 
-const SDK_TIMEOUT_MS = 2500;
+// Restored SC panels receive ready after form and IMS loading (measured at almost 4 seconds).
+const SDK_TIMEOUT_MS = 10000;
 const SHARED = 'https://da.live/nx2/blocks/shared';
 const SHARED_COMPONENTS = ['picker/picker', 'menu/menu', 'segmented-btn/segmented', 'toast/toast']
   .map((name) => `${SHARED}/${name}.js`);
 
+function framed() {
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
 async function connect(forceDemo) {
-  const timeout = new Promise((resolve) => { setTimeout(() => resolve(null), SDK_TIMEOUT_MS); });
-  const sdk = forceDemo ? null : await Promise.race([DA_SDK, timeout]).catch(() => null);
+  let sdk = null;
+  if (!forceDemo && framed()) {
+    const timeout = new Promise((resolve) => { setTimeout(() => resolve(null), SDK_TIMEOUT_MS); });
+    sdk = await Promise.race([loadSdk(), timeout]).catch(() => null);
+  }
   if (sdk) {
     const { context = {}, capabilities = {}, actions = {} } = sdk;
     return {
