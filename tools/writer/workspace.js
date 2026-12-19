@@ -22,12 +22,16 @@ export const REPLACE_ERRORS = {
 export const CHANGED = 'This block changed since it was read. Run the check again.';
 
 export function readCaps(capabilities = {}, actions = {}) {
+  const record = capabilities.liveData === 1 && capabilities.setValue === 1
+    && typeof actions.subscribeLiveData === 'function' && typeof actions.setValue === 'function';
   return {
+    record,
+    selectField: capabilities.setSelection === 1 && typeof actions.setSelection === 'function',
     live: capabilities.liveDocument === 1 && typeof actions.subscribeLiveDocument === 'function',
     replace: capabilities.sendHTMLReplace === 1 && typeof actions.sendHTML === 'function',
     selection: typeof actions.getSelection === 'function',
     chat: typeof actions.setPrompt === 'function',
-    review: typeof actions.saveDocument === 'function' && typeof actions.openComparison === 'function',
+    review: !record && typeof actions.saveDocument === 'function' && typeof actions.openComparison === 'function',
     navigate: typeof actions.setHash === 'function',
   };
 }

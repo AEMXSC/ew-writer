@@ -1,7 +1,7 @@
 # WRITER brand voice for Experience Workspace
 
 A side panel for [Adobe Experience Workspace](https://www.aem.live/docs/ew/developing/apps-plugins)
-that runs the page or block an author is editing through [WRITER](https://writer.com)'s Palmyra
+that runs the page, block or structured record an author is editing through [WRITER](https://writer.com)'s Palmyra
 models: check the copy against the brand voice, rewrite it, and apply the result as an edit the
 author reviews before publishing.
 
@@ -82,6 +82,57 @@ The panel reads `/brand/voice-guide` (change the path in Settings), strips it to
 most 4,000 characters with each request. It never writes to it. When the page is missing, the panel
 says *No voice guide found at {path}* and links to create it.
 
+### Structured records (SC Editor)
+
+Record mode is selected only when the host advertises `liveData === 1` and `setValue === 1`
+and the SDK exposes both methods. Other hosts keep the existing page mode. Record mode has
+**Check** and **History** tabs; page rewrite presets and **Review changes** do not run in this mode.
+
+Add a separate row to the site's **`sc-library`** sheet (canvas's `library` is unchanged):
+
+| title | path | experience | schemas |
+|---|---|---|---|
+| WRITER brand voice | `https://main--ew-writer--aemxsc.aem.page/tools/writer/writer.html` | *(empty)* | *(empty, or e.g. `roast`)* |
+
+The SC extension contract is currently on `sclive`: see
+[da-live extensions](https://github.com/adobe/da-live/blob/sclive/blocks/form/docs/extensions.md)
+and [da-nx SDK messaging](https://github.com/adobe/da-nx/blob/sclive/docs/sdk-messaging.md).
+**Deployment prerequisite:** the production `https://da.live/nx/utils/sdk.js` must ship
+`subscribeLiveData`, `setValue` and (for Jump) `setSelection`. At implementation time it lacks
+these actions, and the host PR branches are not merged. Opening the `sclive` form alone does not
+upgrade the SDK loaded by this panel. Until both host and SDK support ship, capability detection
+keeps page mode; no custom messaging shim is used.
+For the test site, open
+`https://sclive--da-live--adobe.aem.live/form?nx=sclive#/aemxsc/frescopa26-hlx6/roasts/atelier-decaf`.
+The panel allows framing by `https://da.live`; hosting must not add an incompatible frame header.
+
+- **Check** uses the latest live, unsaved record, not a saved DA source. The panel reads
+  `.da/forms/schemas/<schemaName>.json` with the author's `daFetch`, including the root `data`
+  wrapper. Local `$defs`/`definitions` pointers, relative site schema refs and public
+  `headless.adobe.net` refs are resolved; metadata is not checked. Unsupported locations,
+  missing refs and circular refs produce an error instead of guessing fields.
+- Only nonempty schema string copy fields are sent. Enums, constants, identifier and URL patterns,
+  URL-only values, ID/SKU property keys, URI/UUID/date/email fields, assets and read-only fields
+  are excluded. Array text is checked and listed as read-only findings.
+- Issues are grouped by the schema field title. Click a field title to focus it when the host
+  also supports `setSelection`. **Apply suggestion** writes one string field with an
+  `expected` value and a record path guard. **Apply all accepted suggestions** combines
+  accepted, non-overlapping suggestions into one write per field and reports failed fields.
+- On conflict, both the current field and proposed field are shown. **Keep author version**
+  dismisses the field's proposal; **Use suggested version** still compares against the
+  displayed current value, so another edit triggers another conflict, never a silent overwrite.
+- **Check again** refreshes findings. External record edits mark results stale; selection-only
+  events and the panel's own writes do not. Own writes still update the latest snapshot.
+  A timeout stops Apply all and locks the uncertain suggestion until another check; inspect the
+  form first, since the edit may have landed.
+- Writes are **unsaved edits**. Save in the form as usual. Record mode never saves, previews,
+  publishes or falls back to canvas/assistant mutations.
+
+Live acceptance is pending authenticated verification: check `/roasts/atelier-decaf`, apply
+`description`, confirm the unsaved form value, save it in the editor and confirm persistence.
+Repeat with author typing between Check and Apply to confirm the conflict choice. Automated
+tests stub the SDK and WRITER; they do not prove live authentication, CORS or saving.
+
 ### Run your own copy
 
 The row above loads the code from this repository. To review updates first:
@@ -111,13 +162,14 @@ There is no build step and there are no runtime dependencies.
 - **The WRITER key** stays in the author's browser, in local storage of the panel's web address. It
   is sent only to `api.writer.com`, never to Adobe and never into the site config. **Disconnect**
   removes it.
-- **WRITER gets** the text of the block or page being checked or rewritten, and the voice guide text
+- **WRITER gets** the text of the block, page or record copy fields being checked or rewritten, and the voice guide text
   (`POST https://api.writer.com/v1/chat`, model `palmyra-x6`). The panel says so under the key field.
   Long pages are cut at 12,000 characters, and the panel says when.
-- **Adobe's APIs** are called with the author's Workspace sign-in only to read the voice guide page.
+- **Adobe's admin APIs** use the author's Workspace sign-in to read the voice guide and record
+  schemas. Shared schema refs on `headless.adobe.net` are read without the author's token.
 - **History** stays in the browser tab (memory and `sessionStorage`) and is never sent anywhere.
-- **The panel page** has a strict Content Security Policy; the only external address it can call is
-  `api.writer.com`. WRITER's answers are treated as untrusted and shown only as text.
+- **The panel page** has a strict Content Security Policy, allowing the SDK/admin origins,
+  public Adobe schemas and `api.writer.com`. WRITER's answers are treated as untrusted and shown only as text.
 
 ## Phase 0: open
 
@@ -133,12 +185,12 @@ against demo mode and a stubbed `fetch`.
 
 - No streaming: the answer appears when WRITER finishes.
 - Direct replace works on the block the cursor is in; other changes go through the assistant.
+- Record mode writes string copy fields only; array findings must be edited in the form.
 - The panel never previews or publishes.
 - Not used: WRITER Knowledge Graph, the Applications API, legacy WRITER endpoints, translation.
 
 ## Roadmap
 
-- **Structured content**: check and rewrite text fields in structured content records.
 - **Streaming**, so long rewrites appear as they are written.
 - **Audit records**: save applied changes with the page, not just in the session history.
 
@@ -161,6 +213,8 @@ npm run dev     # http://localhost:3000/tools/writer/writer.html?demo=1
 | [tools/writer/diff.js](tools/writer/diff.js) | Word-level diff |
 | [tools/writer/api.js](tools/writer/api.js) | WRITER REST client (`fetch` only) |
 | [tools/writer/workspace.js](tools/writer/workspace.js) | Voice guide, scope, applying edits |
+| [tools/writer/record.js](tools/writer/record.js) | Schema-driven record fields, live snapshots, conflicts and guarded writes |
+| [tools/writer/record-view.js](tools/writer/record-view.js) | Field-grouped check results and conflict choices |
 | [tools/writer/demo-adapter.js](tools/writer/demo-adapter.js) | Sample page, voice guide and answers for `?demo=1` |
 | [marketplace/row.json](marketplace/row.json) | Marketplace listing |
 

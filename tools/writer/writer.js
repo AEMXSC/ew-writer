@@ -45,7 +45,7 @@ async function init() {
   const workspace = await connect(params.get('demo') === '1');
   const { store, persistent } = panelStore();
 
-  mountPanel(root, {
+  const dispose = mountPanel(root, {
     workspace,
     // Demo mode never touches a real key: anything typed there stays in memory.
     storage: browserStorage(workspace.demo ? memoryStore() : store),
@@ -53,6 +53,7 @@ async function init() {
     history: sessionHistory(),
     writerFactory: workspace.demo ? () => createDemoWriter() : (key) => createWriterClient({ key }),
   });
+  window.addEventListener('pagehide', dispose, { once: true });
 }
 
 init().catch((err) => {

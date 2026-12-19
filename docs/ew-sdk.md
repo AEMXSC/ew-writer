@@ -131,6 +131,28 @@ if (saved.ok) {
 
 > `openComparison` throws `TypeError('invalid-comparison')` if a source path is malformed (must be `/org/site/document`, no query string, fragment, percent escapes, or `..`).
 
+## Structured content (`sclive`)
+
+Binding references: [da-live form extensions](https://github.com/adobe/da-live/blob/sclive/blocks/form/docs/extensions.md)
+and [da-nx SDK messaging](https://github.com/adobe/da-nx/blob/sclive/docs/sdk-messaging.md).
+These contracts are on the review branch, not a guarantee of support on every deployed host.
+
+- Detect record mode with both `liveData === 1` and `setValue === 1`, plus the corresponding
+  SDK methods. Guard `setSelection === 1` separately.
+- `subscribeLiveData(callback)` synchronously returns an unsubscribe function. The callback
+  receives `{ path, json: { metadata, data } | null, selection: { pointer } | null, source? }`.
+  Paths have no extension. Own writes have `source: 'self'`: keep their snapshots, but do not
+  use them to mark check results stale.
+- `setValue(pointer, value, { expected, path })` returns `{ ok: true }` or
+  `{ ok: false, error, value? }`. The host applies pending author typing before comparing
+  `expected`. Conflicts include the current value. Errors are `not-open`, `not-found`,
+  `invalid`, `unsupported`, `readonly`, `conflict` and `timeout`. Never retry a timeout or
+  continue dependent work after one.
+- `setSelection(pointer, { path })` focuses and scrolls the field. Both methods use pointers
+  under `/data`. Field writes are unsaved edits, not save/publish acknowledgements.
+- Record mode does not call `sendHTML`, `saveDocument`, comparison, preview or publish actions.
+  See [README record mode](../README.md#structured-records-sc-editor) for registration and usage.
+
 ## DA & AEM Admin REST Endpoints via `daFetch`
 
 | Operation | Method & URL | Notes |
