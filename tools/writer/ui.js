@@ -42,6 +42,26 @@ export function el(tag, props = {}, ...children) {
   return node;
 }
 
+export function spinner() {
+  return el('span', { className: 'nx-loading-spinner', 'aria-hidden': 'true' });
+}
+
+/** Copies text to the clipboard, falling back to a hidden textarea where the Clipboard API is blocked. */
+export async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const area = el('textarea', { className: 'ext-sr', 'aria-hidden': 'true', tabindex: '-1' });
+    area.value = text;
+    document.body.append(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    return ok;
+  }
+}
+
 export function iconButton(iconName, label, props = {}) {
   return el('button', { type: 'button', ...props }, icon(iconName), el('span', {}, label));
 }

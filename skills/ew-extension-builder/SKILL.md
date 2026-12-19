@@ -19,7 +19,7 @@ Read the linked reference files in `docs/` as needed — do not invent undocumen
 
 ## Step 2: Scaffold Clean Module Separation
 
-Copy or adapt `tools/extension/` preserving small, focused ES modules (no bundler, no runtime npm dependencies):
+Copy or adapt the starter panel (`tools/extension/` in AEMXSC/ew-extension-starter; `tools/writer/` in this repo is a worked example) preserving small, focused ES modules (no bundler, no runtime npm dependencies):
 
 | File | Responsibility |
 | --- | --- |

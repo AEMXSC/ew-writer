@@ -15,7 +15,7 @@ For tools that live beside the document editor (`actions.sendHTML`, `makeDraggab
 
 | title | path | icon | experience |
 | --- | --- | --- | --- |
-| My Extension | `https://<host>/tools/extension/extension.html` | `https://<host>/tools/extension/icon.svg` | *(leave blank)* |
+| WRITER brand voice | `https://<host>/tools/writer/writer.html` | `https://<host>/tools/writer/icon.svg` | *(leave blank)* |
 
 - `title`: Label shown in the Experience Workspace rail / plugin switcher.
 - `path`: Full HTTPS URL to your extension HTML entry point.
@@ -52,7 +52,7 @@ Zero-setup fallback when Code Sync isn't enabled on an org or fork:
 ### Option C: Local Development (`node scripts/serve.mjs`, `aem up`, and `?ref=local`)
 
 1. Start the bundled zero-dependency server (`node scripts/serve.mjs` or `npm run dev`), or `aem up` (`npm install -g @adobe/aem-cli`):
-   - **Standalone preview (no DA login):** `http://localhost:3000/tools/extension/extension.html?demo=1`
+   - **Standalone preview (no DA login):** `http://localhost:3000/tools/writer/writer.html?demo=1`
    - **Live inside Experience Workspace against local code:** pass `?ref=local` on your EW / app URL in Chrome or Edge (EW points the micro-frontend iframe at `http://localhost:3000` instead of `aem.live`; Safari blocks `http://localhost` inside an `https://da.live` iframe).
    - **Test a feature branch before merging:** pass `?ref=<branch-name>`.
 
